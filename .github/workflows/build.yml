@@ -36,6 +36,19 @@ jobs:
       - name: Import Godot project resources
         run: godot --headless --path godot --import
 
+      - name: Verify GDScript compilation (fail on any parse/compile error)
+        run: |
+          for s in godot/scripts/*.gd; do
+            rel="res://scripts/$(basename "$s")"
+            echo "Checking $rel"
+            out="$(godot --headless --path godot --check-only --script "$rel" 2>&1)"
+            echo "$out"
+            if echo "$out" | grep -qiE "SCRIPT ERROR|Parse Error|Compile Error"; then
+              echo "GDScript check failed for $rel"
+              exit 1
+            fi
+          done
+
       - name: Export Windows build
         run: |
           mkdir -p godot/build/windows
@@ -112,6 +125,19 @@ jobs:
 
       - name: Import Godot project resources
         run: godot --headless --path godot --import
+
+      - name: Verify GDScript compilation (fail on any parse/compile error)
+        run: |
+          for s in godot/scripts/*.gd; do
+            rel="res://scripts/$(basename "$s")"
+            echo "Checking $rel"
+            out="$(godot --headless --path godot --check-only --script "$rel" 2>&1)"
+            echo "$out"
+            if echo "$out" | grep -qiE "SCRIPT ERROR|Parse Error|Compile Error"; then
+              echo "GDScript check failed for $rel"
+              exit 1
+            fi
+          done
 
       - name: Export Android APK
         run: |
