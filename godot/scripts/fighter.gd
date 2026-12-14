@@ -272,6 +272,27 @@ func _proximal_skin(sk: Skeleton3D, bone: int, helper: String, fraction: float) 
 	var q := partial.slerp(delta, 1.0 - smoothstep(-.999, -.88, axis.y))
 	sk.set_bone_pose_rotation(mdl.opt[helper], (rest * q).normalized())
 
+# Dedicated thigh skinning helper: splits axial twist 50/50 continuously (no sudden
+# untwist/candy-wrapper pinch during roundhouse/head kicks) and tracks thigh swing
+# closely as the leg lifts high.
+func _thigh_skin(sk: Skeleton3D, bone: int, side: String) -> void:
+	var helper := side + "thigh"
+	if not mdl.opt.has(helper):
+		return
+	var hi: int = mdl.opt[helper]
+	var rest := sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+	var h_rest := sk.get_bone_rest(hi).basis.get_rotation_quaternion()
+	var delta := (rest.inverse() * sk.get_bone_pose_rotation(bone)).normalized()
+	var axis := (delta * Vector3.UP).normalized()
+	var swing := Quaternion(Vector3.UP, axis)
+	var twist := (swing.inverse() * delta).normalized()
+	var twist_ang := wrapf(2.0 * atan2(twist.y, twist.w), -PI, PI)
+	var lift := clampf((1.0 - axis.y) * 0.5, 0.0, 1.0)
+	var sw_w := lerpf(0.85, 0.96, lift)
+	var partial := Quaternion.IDENTITY.slerp(swing, sw_w) * Quaternion(Vector3.UP, twist_ang * 0.5)
+	var q := partial.slerp(delta, 1.0 - smoothstep(-0.999, -0.90, axis.y))
+	sk.set_bone_pose_rotation(hi, (h_rest * q).normalized())
+
 # The swing is shared almost completely. Roll progresses along the arm.
 # Choose the mirrored twist branch from arm elevation so that crossing 180
 # degrees during a lift never reverses the direction of the upper-arm skin.
@@ -325,7 +346,7 @@ func sync_model() -> void:
 		if n in ["ls","rs"]:
 			_arm_skin(sk, bi, n[0], arm_dir)
 		elif n in ["lh","rh"]:
-			_proximal_skin(sk, bi, n[0]+"thigh", .82)
+			_thigh_skin(sk, bi, n[0])
 	_hands(sk, Wsk)
 	# hip height follows the game's hip (jumps, crouches, knockdowns)
 	var jh: Vector3 = j.hip.position
@@ -859,7 +880,9 @@ const LOCK_STATES := ["idle", "block"]
 func foot_lock(dt: float) -> void:
 	var want := 1.0 if state in LOCK_STATES and not game.args.has("no-ik") else 0.0
 	if dt > 0:
-		ik_w = move_toward(ik_w, want, dt / 0.15)
+		# Release foot IK rapidly on attack/kick start so the kicking leg is never pinned to the floor.
+		var fade_t := 0.15 if want > ik_w else 0.035
+		ik_w = move_toward(ik_w, want, dt / fade_t)
 	var root := global_position
 	var vel_h := Vector3.ZERO
 	if dt > 0:
@@ -1069,5 +1092,8 @@ func _hands(sk: Skeleton3D, Wsk: Dictionary) -> void:
 			var helper: String = s + str(pair[0])
 			if mdl.opt.has(helper):
 				var bi: int = mdl.bones[s+pair[1]]
+				var hi: int = mdl.opt[helper]
 				var rest := sk.get_bone_rest(bi).basis.get_rotation_quaternion()
-				sk.set_bone_pose_rotation(mdl.opt[helper], rest.slerp(sk.get_bone_pose_rotation(bi), .5))
+				var h_rest := sk.get_bone_rest(hi).basis.get_rotation_quaternion()
+				var delta := (rest.inverse() * sk.get_bone_pose_rotation(bi)).normalized()
+				sk.set_bone_pose_rotation(hi, (h_rest * Quaternion.IDENTITY.slerp(delta, 0.5)).normalized())
