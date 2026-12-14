@@ -96,22 +96,10 @@ jobs:
             -validity 10000 \
             -dname "CN=FightMe,O=FightMe,C=US"
           ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          cat > "$HOME/.config/godot/editor_settings-4.7.tres" <<EOF
-          [gd_resource type="EditorSettings" format=3]
-
-          [resource]
-          export/android/java_sdk_path = "${JAVA_HOME}"
-          export/android/android_sdk_path = "${ANDROID_SDK}"
-          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOF
-          cat > godot/export_credentials.cfg <<EOF
-          [preset.2.options]
-          keystore/release="${HOME}/.android/release.keystore"
-          keystore/release_user="fightme"
-          keystore/release_password="fightmerelease"
-          EOF
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/.android/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' \
+            "${JAVA_HOME}" "${ANDROID_SDK}" "${HOME}" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          printf '[preset.2.options]\nkeystore/release="%s/.android/release.keystore"\nkeystore/release_user="fightme"\nkeystore/release_password="fightmerelease"\n' \
+            "${HOME}" > godot/export_credentials.cfg
 
       - name: Import Godot project resources
         run: godot --headless --path godot --import
@@ -183,7 +171,7 @@ jobs:
       - name: Export iOS Xcode project and build unsigned IPA
         run: |
           mkdir -p godot/build/ios
-          Godot --headless --verbose --path godot --export-release "iOS" build/ios/FightMe.xcodeproj
+          Godot --headless --path godot --export-release "iOS" build/ios/FightMe.xcodeproj
           xcodebuild \
             -project godot/build/ios/FightMe.xcodeproj \
             -scheme FightMe \
@@ -195,7 +183,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
           mkdir -p godot/build/ios/Payload
-          cp -R godot/build/ios/DerivedData/Build/Products/Release-iphoneos/FightMe.app godot/build/ios/Payload/
+          APP_PATH="$(find godot/build/ios/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          cp -R "$APP_PATH" godot/build/ios/Payload/
           (cd godot/build/ios && zip -r FightMe-iOS-unsigned.ipa Payload)
           ls -lh godot/build/ios/FightMe-iOS-unsigned.ipa
 
