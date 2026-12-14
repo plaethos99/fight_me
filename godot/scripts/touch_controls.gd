@@ -21,8 +21,11 @@ var _joy_radius := 86.0
 # {id, label, sub, center, radius, color, hold, pressed_ids, special}
 var _buttons: Array = []
 var _pause_rect := Rect2()
+var _resign_rect := Rect2()
 var _pause_touch_id := -1
+var _resign_touch_id := -1
 var _last_size := Vector2.ZERO
+var _last_vs_cpu := true
 var _special_ready := false
 var _pulse_t := 0.0
 
@@ -58,6 +61,7 @@ func clear_state() -> void:
 	joy_vec = Vector2.ZERO
 	block_held = false
 	_pause_touch_id = -1
+	_resign_touch_id = -1
 	for b in _buttons:
 		b.pressed_ids.clear()
 	_joy_knob = _joy_center
@@ -74,7 +78,7 @@ func _process(delta: float) -> void:
 		return
 
 	var sz := get_viewport().get_visible_rect().size
-	if sz != _last_size and sz.x > 0 and sz.y > 0:
+	if (sz != _last_size or game.vs_cpu != _last_vs_cpu) and sz.x > 0 and sz.y > 0:
 		_layout(sz)
 
 	var ready_now := false
@@ -87,6 +91,7 @@ func _process(delta: float) -> void:
 
 func _layout(sz: Vector2) -> void:
 	_last_size = sz
+	_last_vs_cpu = game.vs_cpu
 	var s := clampf(sz.y / 900.0, 0.55, 1.35)
 	var margin_x := maxf(48.0 * s, sz.x * 0.045)
 	var margin_b := maxf(42.0 * s, sz.y * 0.055)
@@ -181,10 +186,18 @@ func _layout(sz: Vector2) -> void:
 		},
 	]
 
-	# Top-center pause button (just below round pips)
-	var pw := 56.0 * s
-	var ph := 34.0 * s
-	_pause_rect = Rect2(sz.x * 0.5 - pw * 0.5, 118.0 * s, pw, ph)
+	# Top-center match control buttons (below round pips):
+	# VS CPU: PAUSE + RESIGN; Multiplayer: RESIGN only
+	var bw := 126.0 * s
+	var bh := 48.0 * s
+	var top_y := 120.0 * s
+	if game.vs_cpu:
+		var gap := 14.0 * s
+		_pause_rect = Rect2(sz.x * 0.5 - bw - gap * 0.5, top_y, bw, bh)
+		_resign_rect = Rect2(sz.x * 0.5 + gap * 0.5, top_y, bw, bh)
+	else:
+		_pause_rect = Rect2()
+		_resign_rect = Rect2(sz.x * 0.5 - bw * 0.5, top_y, bw, bh)
 	pad.queue_redraw()
 
 func _input(e: InputEvent) -> void:
@@ -197,10 +210,17 @@ func _input(e: InputEvent) -> void:
 
 func _handle_touch(idx: int, pos: Vector2, pressed: bool) -> void:
 	if pressed:
-		# Check pause button first
-		if _pause_rect.grow(10.0).has_point(pos):
+		# Check pause button (VS CPU only)
+		if game.vs_cpu and _pause_rect.size.x > 0 and _pause_rect.grow(10.0).has_point(pos):
 			_pause_touch_id = idx
 			game.toggle_pause()
+			get_viewport().set_input_as_handled()
+			return
+
+		# Check resign button (both VS CPU and Multiplayer)
+		if _resign_rect.size.x > 0 and _resign_rect.grow(10.0).has_point(pos):
+			_resign_touch_id = idx
+			game.resign_match()
 			get_viewport().set_input_as_handled()
 			return
 
@@ -227,6 +247,9 @@ func _handle_touch(idx: int, pos: Vector2, pressed: bool) -> void:
 		var handled := false
 		if idx == _pause_touch_id:
 			_pause_touch_id = -1
+			handled = true
+		if idx == _resign_touch_id:
+			_resign_touch_id = -1
 			handled = true
 		if idx == _joy_touch_id:
 			_joy_touch_id = -1
@@ -339,17 +362,32 @@ class _TouchPadView extends Control:
 			draw_string_outline(o.font, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, int(maxf(2.0, 3.0 * s)), Color(0, 0, 0, 0.75))
 			draw_string(o.font, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
 
-		# --- Top Pause Button ---
-		var pr: Rect2 = o._pause_rect
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0.52)
-		sb.border_color = Color(1, 1, 1, 0.45)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		draw_style_box(sb, pr)
-		var bar_w := 4.5 * s
-		var bar_h := pr.size.y * 0.48
-		var cy := pr.position.y + pr.size.y * 0.5
-		var cx := pr.position.x + pr.size.x * 0.5
-		draw_rect(Rect2(cx - bar_w * 1.7, cy - bar_h * 0.5, bar_w, bar_h), Color(1, 1, 1, 0.9))
-		draw_rect(Rect2(cx + bar_w * 0.7, cy - bar_h * 0.5, bar_w, bar_h), Color(1, 1, 1, 0.9))
+		# --- Top Match Control Buttons (PAUSE + RESIGN in VS CPU, RESIGN only in Multiplayer) ---
+		var top_fs := int(round(18.0 * s))
+		if o.game.vs_cpu and o._pause_rect.size.x > 0:
+			var pr: Rect2 = o._pause_rect
+			var sb_p := StyleBoxFlat.new()
+			sb_p.bg_color = Color(0.08, 0.1, 0.16, 0.72)
+			sb_p.border_color = Color(1, 1, 1, 0.55)
+			sb_p.set_border_width_all(2)
+			sb_p.set_corner_radius_all(10)
+			draw_style_box(sb_p, pr)
+			var pt := "PAUSE"
+			var pts: Vector2 = o.font.get_string_size(pt, HORIZONTAL_ALIGNMENT_CENTER, -1, top_fs)
+			var ppos := Vector2(pr.position.x + (pr.size.x - pts.x) * 0.5, pr.position.y + (pr.size.y + pts.y * 0.55) * 0.5)
+			draw_string_outline(o.font, ppos, pt, HORIZONTAL_ALIGNMENT_LEFT, -1, top_fs, int(maxf(2.0, 2.5 * s)), Color(0, 0, 0, 0.8))
+			draw_string(o.font, ppos, pt, HORIZONTAL_ALIGNMENT_LEFT, -1, top_fs, Color(1, 1, 1, 0.95))
+
+		if o._resign_rect.size.x > 0:
+			var rr: Rect2 = o._resign_rect
+			var sb_r := StyleBoxFlat.new()
+			sb_r.bg_color = Color(0.55, 0.1, 0.1, 0.78)
+			sb_r.border_color = Color(1, 0.45, 0.35, 0.85)
+			sb_r.set_border_width_all(2)
+			sb_r.set_corner_radius_all(10)
+			draw_style_box(sb_r, rr)
+			var rt := "RESIGN"
+			var rts: Vector2 = o.font.get_string_size(rt, HORIZONTAL_ALIGNMENT_CENTER, -1, top_fs)
+			var rpos := Vector2(rr.position.x + (rr.size.x - rts.x) * 0.5, rr.position.y + (rr.size.y + rts.y * 0.55) * 0.5)
+			draw_string_outline(o.font, rpos, rt, HORIZONTAL_ALIGNMENT_LEFT, -1, top_fs, int(maxf(2.0, 2.5 * s)), Color(0, 0, 0, 0.8))
+			draw_string(o.font, rpos, rt, HORIZONTAL_ALIGNMENT_LEFT, -1, top_fs, Color(1, 0.92, 0.88, 0.98))

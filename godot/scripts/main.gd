@@ -381,13 +381,31 @@ func on_ko_land(fi: Fighter) -> void:
 	shake = .5
 
 func toggle_pause() -> void:
-	if mode != "fight":
+	if mode != "fight" or not vs_cpu:
 		return
 	paused = not paused
+	if touch_ui != null:
+		touch_ui.clear_state()
 	if paused:
 		hud.show_pause()
 	else:
 		hud.clear_menu()
+
+func resign_match() -> void:
+	if mode != "fight":
+		return
+	paused = false
+	if touch_ui != null:
+		touch_ui.clear_state()
+	if vs_cpu and f.size() > 1 and f[1] != null:
+		mode = "result"
+		phase = "done"
+		ko_lock = false
+		slow_t = 0.0
+		result_winner = f[1]
+		hud.show_result(f[1])
+	else:
+		to_title()
 
 func turn_to(a: float, b: float, mx: float) -> float:
 	var d := b - a

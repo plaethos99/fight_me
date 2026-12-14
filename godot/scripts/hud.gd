@@ -18,6 +18,7 @@ var banner_sub: Label
 var banner_strip: ColorRect
 var flash_r: ColorRect
 var help_l: Label
+var top_btns: HBoxContainer
 var menu: Control
 var trail_w := [1.0, 1.0]
 
@@ -79,6 +80,11 @@ func _ready() -> void:
 	help_l = _label("", 13, Color(1, 1, 1, .75), fight_ui, font_reg)
 	_place(help_l, 0, 1, 1, 1, 20, -30, -20, -8)
 	help_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top_btns = HBoxContainer.new()
+	top_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_btns.add_theme_constant_override("separation", 10)
+	_place(top_btns, .5, 0, .5, 0, -140, 116, 140, 152)
+	fight_ui.add_child(top_btns)
 	# special banner
 	banner = Control.new()
 	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -200,8 +206,39 @@ func _make_side(i: int) -> Dictionary:
 		pips.append(ps)
 	return {"box": box, "name": name_l, "frame": frame, "hp": hp, "trail": trail, "mframe": mframe, "meter": meter, "ml": ml, "pips": pips}
 
+func _is_mobile() -> bool:
+	return (
+		OS.has_feature("mobile")
+		or OS.get_name() in ["Android", "iOS"]
+		or (game.touch_ui != null and game.touch_ui.enabled)
+	)
+
+func _mini_btn(txt: String, col: Color, cb: Callable, parent: Control) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", font)
+	b.add_theme_font_size_override("font_size", 14)
+	b.custom_minimum_size = Vector2(96, 30)
+	var n := StyleBoxFlat.new()
+	n.bg_color = col
+	n.border_color = Color(1, 1, 1, .5)
+	n.set_border_width_all(1)
+	n.set_corner_radius_all(6)
+	var h := n.duplicate()
+	h.bg_color = col.lightened(.25)
+	h.border_color = Color.WHITE
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	b.pressed.connect(_on_button.bind(cb))
+	parent.add_child(b)
+	return b
+
 func setup_fight(f: Array, vs_cpu: bool) -> void:
 	fight_ui.visible = true
+	for c in top_btns.get_children():
+		c.queue_free()
 	for i in 2:
 		var s: Dictionary = sides[i]
 		var who := "CPU" if f[i].is_cpu else "P%d" % (i + 1)
@@ -209,14 +246,19 @@ func setup_fight(f: Array, vs_cpu: bool) -> void:
 		var st: String = f[i].S.name
 		s.name.text = ("[%s]  %s   %s" % [who, nm, st]) if i == 0 else ("%s   %s  [%s]" % [st, nm, who])
 		trail_w[i] = 1.0
-	if game.touch_ui != null and game.touch_ui.enabled:
+	if _is_mobile():
 		help_l.visible = false
+		top_btns.visible = false
 	else:
 		help_l.visible = true
+		top_btns.visible = true
 		if vs_cpu:
+			_mini_btn("PAUSE", Color(.1, .12, .18, .75), func(): game.toggle_pause(), top_btns)
+			_mini_btn("RESIGN", Color(.55, .1, .1, .8), func(): game.resign_match(), top_btns)
 			help_l.text = "WASD move · F punch · G heavy · H kick | Y technique · R grab · T special · V/Space block · hold toward foe + G/H = alt move · Esc pause"
 		else:
-			help_l.text = "P1: WASD · F G H R T | Y technique · V block        P2: Arrows · J K L U I | P technique · O block        Esc pause"
+			_mini_btn("RESIGN", Color(.55, .1, .1, .8), func(): game.resign_match(), top_btns)
+			help_l.text = "P1: WASD · F G H R T | Y technique · V block        P2: Arrows · J K L U I | P technique · O block        Click RESIGN to forfeit"
 
 func hide_fight() -> void:
 	fight_ui.visible = false
@@ -305,17 +347,21 @@ func clear_menu() -> void:
 	for c in menu.get_children():
 		c.queue_free()
 
-func _button(txt: String, cb: Callable, parent: Control) -> Button:
+func _button(txt: String, cb: Callable, parent: Control, custom_w := 0.0, custom_h := 0.0, custom_fs := 0) -> Button:
+	var mob := _is_mobile()
 	var b := Button.new()
 	b.text = txt
 	b.add_theme_font_override("font", font)
-	b.add_theme_font_size_override("font_size", 24)
-	b.custom_minimum_size = Vector2(340, 54)
+	b.add_theme_font_size_override("font_size", custom_fs if custom_fs > 0 else (38 if mob else 24))
+	b.custom_minimum_size = Vector2(
+		custom_w if custom_w > 0 else (480.0 if mob else 340.0),
+		custom_h if custom_h > 0 else (84.0 if mob else 54.0)
+	)
 	var n := StyleBoxFlat.new()
-	n.bg_color = Color(0, 0, 0, .65)
-	n.border_color = Color(1, 1, 1, .35)
-	n.set_border_width_all(2)
-	n.skew = Vector2(.25, 0)
+	n.bg_color = Color(0, 0, 0, .72 if mob else .65)
+	n.border_color = Color(1, 1, 1, .5 if mob else .35)
+	n.set_border_width_all(3 if mob else 2)
+	n.skew = Vector2(.2 if mob else .25, 0)
 	var h := n.duplicate()
 	h.bg_color = Color(1, .35, .05)
 	h.border_color = Color.WHITE
@@ -327,6 +373,43 @@ func _button(txt: String, cb: Callable, parent: Control) -> Button:
 	b.focus_entered.connect(func(): game.sfx.play("select"))
 	parent.add_child(b)
 	return b
+
+func _mobile_picker(parent: Control, label: String, items: Array, sel: int, cb: Callable) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	parent.add_child(box)
+	var lbl := _label(label, 26, Color(1, .82, .25), box)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var state := {"idx": clampi(sel, 0, items.size() - 1)}
+	var val_panel := PanelContainer.new()
+	val_panel.custom_minimum_size = Vector2(460, 74)
+	var vsb := StyleBoxFlat.new()
+	vsb.bg_color = Color(0.06, 0.08, 0.14, 0.85)
+	vsb.border_color = Color(1, 1, 1, 0.4)
+	vsb.set_border_width_all(2)
+	vsb.set_corner_radius_all(10)
+	vsb.content_margin_left = 16
+	vsb.content_margin_right = 16
+	val_panel.add_theme_stylebox_override("panel", vsb)
+	var val_l := Label.new()
+	val_l.text = str(items[state.idx])
+	val_l.add_theme_font_override("font", font)
+	val_l.add_theme_font_size_override("font_size", 28)
+	val_l.add_theme_color_override("font_color", Color.WHITE)
+	val_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	val_l.clip_text = true
+	val_panel.add_child(val_l)
+	var step := func(dir: int) -> void:
+		state.idx = posmod(state.idx + dir, items.size())
+		val_l.text = str(items[state.idx])
+		cb.call(state.idx)
+	_button("<", func(): step.call(-1), row, 80, 74, 38)
+	row.add_child(val_panel)
+	_button(">", func(): step.call(1), row, 80, 74, 38)
 
 func _column(parent: Control) -> VBoxContainer:
 	var cc := CenterContainer.new()
@@ -358,18 +441,44 @@ func _picker(parent: Control, label: String, items: Array, sel: int, cb: Callabl
 func show_title() -> void:
 	clear_menu()
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, .4)
+	dim.color = Color(0, 0, 0, .5 if _is_mobile() else .4)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.add_child(dim)
+	var names := []
+	for k in PL.SKEYS:
+		names.append("%s  (%s)" % [PL.STYLES[k].name, PL.STYLES[k].fighter])
+	if _is_mobile():
+		var v := _column(menu)
+		v.add_theme_constant_override("separation", 24)
+		var logo := _label("FIGHT ME", 96, Color(1, .85, .3), v)
+		logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		logo.add_theme_constant_override("outline_size", 18)
+		logo.add_theme_color_override("font_outline_color", Color(.5, .1, 0))
+		var cols := HBoxContainer.new()
+		cols.alignment = BoxContainer.ALIGNMENT_CENTER
+		cols.add_theme_constant_override("separation", 54)
+		v.add_child(cols)
+		var left := VBoxContainer.new()
+		left.alignment = BoxContainer.ALIGNMENT_CENTER
+		left.add_theme_constant_override("separation", 18)
+		cols.add_child(left)
+		_mobile_picker(left, "PLAYER 1", names, PL.SKEYS.find(game.picks[0]), _pick.bind(0))
+		_mobile_picker(left, "OPPONENT", names, PL.SKEYS.find(game.picks[1]), _pick.bind(1))
+		_mobile_picker(left, "CPU LEVEL", ["EASY", "NORMAL", "HARD"], game.lvl, _set_lvl)
+		var right := VBoxContainer.new()
+		right.alignment = BoxContainer.ALIGNMENT_CENTER
+		right.add_theme_constant_override("separation", 22)
+		cols.add_child(right)
+		_button("VS CPU", _start.bind(true), right, 460, 92, 40)
+		_button("2 PLAYER VERSUS", _start.bind(false), right, 460, 92, 36)
+		_button("QUIT", func(): get_tree().quit(), right, 460, 84, 36)
+		return
 	var v := _column(menu)
 	var logo := _label("FIGHT ME", 150, Color(1, .85, .3), v)
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_theme_constant_override("outline_size", 26)
 	logo.add_theme_color_override("font_outline_color", Color(.5, .1, 0))
-	var names := []
-	for k in PL.SKEYS:
-		names.append("%s  (%s)" % [PL.STYLES[k].name, PL.STYLES[k].fighter])
 	var sub := _label("MMA · BOXING · WRESTLING · KUNG FU · JIU-JITSU · KALARIPAYATTU · MUAY THAI · KARATE · TAEKWONDO · CAPOEIRA", 14, Color.WHITE, v, font_reg)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sp := Control.new()
@@ -384,39 +493,46 @@ func show_title() -> void:
 	var b1 := _button("VS CPU", _start.bind(true), v)
 	_button("2 PLAYER VERSUS", _start.bind(false), v)
 	_button("QUIT", func(): get_tree().quit(), v)
-	var is_touch: bool = game.touch_ui != null and game.touch_ui.enabled
-	var hint_txt := "Tap to pick fighters and start" if is_touch else "Arrow keys / gamepad to move between items · Enter to choose"
-	var hint := _label(hint_txt, 13, Color(1, 1, 1, .7), v, font_reg)
+	var hint := _label("Arrow keys / gamepad to move between items · Enter to choose", 13, Color(1, 1, 1, .7), v, font_reg)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b1.call_deferred("grab_focus")
 
 func show_pause() -> void:
 	clear_menu()
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, .55)
+	dim.color = Color(0, 0, 0, .62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.add_child(dim)
 	var v := _column(menu)
-	var t := _label("PAUSED", 90, Color(1, .85, .3), v)
+	v.add_theme_constant_override("separation", 20 if _is_mobile() else 12)
+	var t := _label("PAUSED", 104 if _is_mobile() else 90, Color(1, .85, .3), v)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var b := _button("RESUME", func(): game.toggle_pause(), v)
 	_button("RESTART MATCH", _restart, v)
+	_button("RESIGN", func(): game.resign_match(), v)
 	_button("MAIN MENU", _to_title, v)
-	b.call_deferred("grab_focus")
+	if not _is_mobile():
+		b.call_deferred("grab_focus")
 
 func show_result(winner) -> void:
 	clear_menu()
 	hide_fight()
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, .45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.add_child(dim)
 	var v := _column(menu)
-	v.size_flags_vertical = Control.SIZE_SHRINK_END
+	v.add_theme_constant_override("separation", 20 if _is_mobile() else 12)
 	var who: String = "CPU" if winner.is_cpu else "PLAYER %d" % (winner.slot + 1)
-	var t := _label("%s WINS" % who, 96, Color(1, .85, .3), v)
+	var t := _label("%s WINS" % who, 104 if _is_mobile() else 96, Color(1, .85, .3), v)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var n := _label("%s  ·  %s" % [winner.S.fighter, winner.S.name], 24, Color.WHITE, v, font_reg)
+	var n := _label("%s  ·  %s" % [winner.S.fighter, winner.S.name], 36 if _is_mobile() else 24, Color.WHITE, v, font_reg)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var b := _button("REMATCH", _restart, v)
 	_button("MAIN MENU", _to_title, v)
-	b.call_deferred("grab_focus")
+	if not _is_mobile():
+		b.call_deferred("grab_focus")
 
 func _on_button(cb: Callable) -> void:
 	game.sfx.play("confirm")
