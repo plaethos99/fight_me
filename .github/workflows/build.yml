@@ -100,6 +100,15 @@ jobs:
             "${JAVA_HOME}" "${ANDROID_SDK}" "${HOME}" > "$HOME/.config/godot/editor_settings-4.7.tres"
           printf '[preset.2.options]\nkeystore/release="%s/.android/release.keystore"\nkeystore/release_user="fightme"\nkeystore/release_password="fightmerelease"\n' \
             "${HOME}" > godot/export_credentials.cfg
+          python3 -c '
+          import os, pathlib
+          p = pathlib.Path("godot/export_presets.cfg")
+          txt = p.read_text()
+          home = os.environ["HOME"]
+          inject = f"\nkeystore/release=\"{home}/.android/release.keystore\"\nkeystore/release_user=\"fightme\"\nkeystore/release_password=\"fightmerelease\"\n"
+          txt = txt.replace("[preset.2.options]\n", "[preset.2.options]\n" + inject, 1)
+          p.write_text(txt)
+          '
 
       - name: Import Godot project resources
         run: godot --headless --path godot --import
