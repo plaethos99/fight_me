@@ -12,6 +12,7 @@ var MOVE_R := R_OCT * cos(PI / 8) - .65
 var sfx
 var fx
 var hud
+var touch_ui
 var camera: Camera3D
 var arena: Node3D
 var fence := []          # {nodes, ang}
@@ -80,6 +81,8 @@ func _ready() -> void:
 	fx.camera = camera
 	hud = preload("res://scripts/hud.gd").new(self)
 	add_child(hud)
+	touch_ui = preload("res://scripts/touch_controls.gd").new(self)
+	add_child(touch_ui)
 	if args.has("crowd-shots"):
 		manual = true
 		var folder := String(args["crowd-shots"])
@@ -322,6 +325,8 @@ func start_round(first: bool) -> void:
 	slow_t = 0
 	flags = {}
 	cam_pos = Vector3(0, 1.8, 9.5)
+	if touch_ui != null:
+		touch_ui.clear_state()
 	if first:
 		for x in f:
 			if x.S.win in ["bow", "salute", "wai", "kalari"]:
@@ -535,6 +540,11 @@ func read_human(fi: Fighter, p: int) -> void:
 		if rt and not pad_prev[dev].get("rt", false):
 			on_action(dev, "special")
 		pad_prev[dev]["rt"] = rt
+	if touch_ui != null and touch_ui.is_active() and (p == 0 or vs_cpu):
+		x += touch_ui.joy_vec.x
+		y += touch_ui.joy_vec.y
+		if touch_ui.block_held:
+			block = true
 	x = clampf(x, -1, 1)
 	y = clampf(y, -1, 1)
 	fi.input.mx = cam_right.x * x + cam_fwd.x * y

@@ -209,10 +209,14 @@ func setup_fight(f: Array, vs_cpu: bool) -> void:
 		var st: String = f[i].S.name
 		s.name.text = ("[%s]  %s   %s" % [who, nm, st]) if i == 0 else ("%s   %s  [%s]" % [st, nm, who])
 		trail_w[i] = 1.0
-	if vs_cpu:
-		help_l.text = "WASD move · F punch · G heavy · H kick | Y technique · R grab · T special · V/Space block · hold toward foe + G/H = alt move · Esc pause"
+	if game.touch_ui != null and game.touch_ui.enabled:
+		help_l.visible = false
 	else:
-		help_l.text = "P1: WASD · F G H R T | Y technique · V block        P2: Arrows · J K L U I | P technique · O block        Esc pause"
+		help_l.visible = true
+		if vs_cpu:
+			help_l.text = "WASD move · F punch · G heavy · H kick | Y technique · R grab · T special · V/Space block · hold toward foe + G/H = alt move · Esc pause"
+		else:
+			help_l.text = "P1: WASD · F G H R T | Y technique · V block        P2: Arrows · J K L U I | P technique · O block        Esc pause"
 
 func hide_fight() -> void:
 	fight_ui.visible = false
@@ -380,7 +384,9 @@ func show_title() -> void:
 	var b1 := _button("VS CPU", _start.bind(true), v)
 	_button("2 PLAYER VERSUS", _start.bind(false), v)
 	_button("QUIT", func(): get_tree().quit(), v)
-	var hint := _label("Arrow keys / gamepad to move between items · Enter to choose", 13, Color(1, 1, 1, .7), v, font_reg)
+	var is_touch: bool = game.touch_ui != null and game.touch_ui.enabled
+	var hint_txt := "Tap to pick fighters and start" if is_touch else "Arrow keys / gamepad to move between items · Enter to choose"
+	var hint := _label(hint_txt, 13, Color(1, 1, 1, .7), v, font_reg)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b1.call_deferred("grab_focus")
 
