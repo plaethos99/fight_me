@@ -57,7 +57,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -183,7 +183,7 @@ jobs:
       - name: Export iOS Xcode project and build unsigned IPA
         run: |
           mkdir -p godot/build/ios
-          Godot --headless --path godot --export-release "iOS" build/ios/FightMe.xcodeproj
+          Godot --headless --verbose --path godot --export-release "iOS" build/ios/FightMe.xcodeproj
           xcodebuild \
             -project godot/build/ios/FightMe.xcodeproj \
             -scheme FightMe \
