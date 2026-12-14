@@ -1,0 +1,91 @@
+{
+ "moves": [
+  {
+   "name": "mc_round",
+   "clip": "moves/mc_round.json",
+   "replaces": "round",
+   "limb": "lf"
+  },
+  {
+   "name": "mc_jab",
+   "clip": "moves/mc_jab.json",
+   "replaces": "jab",
+   "limb": "lh"
+  },
+  {
+   "name": "mc_cross",
+   "clip": "moves/mc_cross.json",
+   "replaces": "cross",
+   "limb": "rh"
+  },
+  {
+   "name": "mc_tornado",
+   "clip": "moves/mc_tornado.json",
+   "replaces": "sp_tkd",
+   "hit": 1,
+   "limb": "rf"
+  },
+  {
+   "name": "mc_tornado_b",
+   "clip": "moves/mc_tornado_b.json",
+   "replaces": "sp_tkd",
+   "hit": 1,
+   "limb": "rf"
+  }
+ ],
+ "assign": {
+  "mma": {
+   "kick": "mc_round",
+   "light": "mc_jab",
+   "heavy": "mc_cross"
+  },
+  "tkd": {
+   "special": [
+    "mc_tornado",
+    "mc_tornado_b"
+   ]
+  }
+ },
+ "idles": [
+  {
+   "name": "mc_idle",
+   "clip": "moves/mc_idle.json",
+   "style": "mma"
+  }
+ ],
+ "steps": [],
+ "styles": {
+  "mma": {
+   "walk": 0.75
+  },
+  "boxing": {
+   "walk": 0.84
+  },
+  "wrestling": {
+   "walk": 0.675
+  },
+  "kungfu": {
+   "walk": 0.825
+  },
+  "bjj": {
+   "walk": 0.75
+  },
+  "kalari": {
+   "walk": 0.84
+  },
+  "muaythai": {
+   "walk": 0.75
+  },
+  "karate": {
+   "walk": 0.788
+  },
+  "tkd": {
+   "walk": 0.862
+  },
+  "capoeira": {
+   "walk": 0.825
+  }
+ },
+ "steps_note": "mc_step_* (12011729) kept in moves/ but unused: one foot hovers 13-30 cm in the fwd/back cycles. Walk speeds: every style x0.75 so foot locking keeps up (2026-12-10).",
+ "tornado_note": "mc_tornado_c (kick at 18.1 s) is kept in moves/ but unused: legs left the frame mid-kick, the tracker guessed and the kick never extends"
+}

@@ -1,0 +1,92 @@
+{
+ "bjj": {
+  "shape_s": 174,
+  "faces": 40000,
+  "seed": 1234,
+  "tries": 1,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 166,
+  "offload": false
+ },
+ "boxing": {
+  "shape_s": 375,
+  "faces": 40000,
+  "seed": 1235,
+  "tries": 2,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 163,
+  "offload": false
+ },
+ "capoeira": {
+  "shape_s": 374,
+  "faces": 40000,
+  "seed": 1235,
+  "tries": 2,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 166,
+  "offload": false
+ },
+ "kalari": {
+  "shape_s": 189,
+  "faces": 40000,
+  "seed": 1234,
+  "tries": 1,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 170,
+  "offload": false
+ },
+ "karate": {
+  "shape_s": 375,
+  "faces": 40000,
+  "seed": 1235,
+  "tries": 2,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 161,
+  "offload": false
+ },
+ "kungfu": {
+  "shape_s": 189,
+  "faces": 40000,
+  "seed": 1234,
+  "tries": 1,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 160,
+  "offload": false
+ },
+ "muaythai": {
+  "shape_s": 375,
+  "faces": 40000,
+  "seed": 1235,
+  "tries": 2,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 162,
+  "offload": false
+ },
+ "tkd": {
+  "shape_s": 189,
+  "faces": 40000,
+  "seed": 1234,
+  "tries": 1,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 168,
+  "offload": false
+ },
+ "wrestling": {
+  "shape_s": 375,
+  "faces": 40000,
+  "seed": 1235,
+  "tries": 2,
+  "slab": null,
+  "slab_cut": false,
+  "texture_s": 168,
+  "offload": false
+ }
+}

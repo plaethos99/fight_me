@@ -1,0 +1,15 @@
+{
+  "id": "purplefirecobraeagle/trellis2-t4-image-to-glb",
+  "title": "trellis2-t4-image-to-glb",
+  "code_file": "trellis2_t4_image_to_glb.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": ["purplefirecobraeagle/fight-me-fighter-refs"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

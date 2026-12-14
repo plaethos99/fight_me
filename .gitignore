@@ -1,0 +1,74 @@
+# Godot regenerates the import cache. Keep .import, .uid, assets and game data.
+.godot/
+.import/
+.godot-export/
+export_credentials.cfg
+*.translation
+/godot/build/
+/godot/exports/
+*.pck
+# Keep godot/override.cfg: it disables speech on Windows to prevent a startup crash.
+
+# Local captures, diagnostics, backups and packaged copies
+/rig_review/
+/godot_tools/renders/
+/mocap/check/
+/mocap/[0-9]*/*.mp4
+/mocap/[0-9]*/*.png
+/refs/contact_sheet.png
+/refs/log.jsonl
+/models/space_log.jsonl
+/Fight_me*.zip
+/colab/FightMe_refs.zip
+/HANDOFF.md
+*.log
+*.bak
+*.tmp
+*.blend[0-9]*
+
+# Experimental models and intermediate conversions.
+# Keep the welded FBXs, textures, cutouts, Godot rigs and web rigs.
+/models/free_test/
+/models/procedural/
+/models/kaggle_hunyuan/*_obj/
+/models/kaggle_hunyuan/*_obj.zip
+/models/kaggle_hunyuan/*_shape.glb
+/models/kaggle_hunyuan/*_textured*.png
+/models/kaggle_hunyuan/v9_floor_cut_test.png
+
+# Python, notebooks and Node
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+node_modules/
+
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+.aws/
+.ssh/
+.kaggle/
+kaggle.json
+access_token
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+credentials.json
+service-account*.json
+.claude/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
