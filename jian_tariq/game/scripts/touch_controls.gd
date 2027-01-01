@@ -40,6 +40,8 @@ var started := false
 var _slow_t := 0.0
 var _level := 0
 var _busy := false
+var _shown := ""
+var _shown_n := 0
 const QUALITY := [[1.0, Viewport.MSAA_2X], [0.80, Viewport.MSAA_2X], [0.66, Viewport.MSAA_DISABLED], [0.5, Viewport.MSAA_DISABLED]]
 
 func _ready() -> void:
@@ -175,12 +177,21 @@ func _close_menu() -> void:
 	get_tree().paused = false
 
 # Loading takes a moment on a phone, so say so before starting
-func _run(what: Callable) -> void:
+func _run(what: Callable, files: PackedStringArray = []) -> void:
 	if _busy:
 		return
 	_busy = true
 	menu.visible = false
 	loading.visible = true
+	var held: Array[Resource] = []             # kept until the scene itself uses them
+	for f in files:
+		ResourceLoader.load_threaded_request(f)
+	for i in files.size():
+		while ResourceLoader.load_threaded_get_status(files[i]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			loading.text = "LOADING...  %d%%" % (100 * i / files.size())
+			await get_tree().process_frame
+		held.append(ResourceLoader.load_threaded_get(files[i]))
+	loading.text = "LOADING..."
 	for i in 3:
 		await get_tree().process_frame
 	arena.hud.close_panels()
@@ -193,7 +204,16 @@ func _run(what: Callable) -> void:
 func _start_story() -> void:
 	_run(func():
 		arena.start_story()
-		print("touch: story"))
+		print("touch: story"), _story_files())
+
+# Everything big in chapter 1, read in the background so the phone never seems to hang
+func _story_files() -> PackedStringArray:
+	var out: PackedStringArray = ["res://models/nadia.glb", "res://models/bintang.glb"]
+	for dir in ["res://assets/dockyard/", "res://assets/dockyard/tex/", "res://assets/crowd/"]:
+		for f in ResourceLoader.list_directory(dir):
+			if f.get_extension() in ["glb", "jpg", "png", "hdr", "wav"]:
+				out.append(dir + f)
+	return out
 
 func _leave() -> void:
 	arena.stop_online()
@@ -359,6 +379,12 @@ func _process(dt: float) -> void:
 		pad.queue_redraw()
 	_rewrite_hints()
 	_keep_pace(dt)
+	# The phone test waits for these lines before it taps
+	var now := "menu" if menu.visible else ("loading" if _busy else ("scene" if scene else "fight"))
+	_shown_n = _shown_n + 1 if now == _shown else 0
+	_shown = now
+	if _shown_n == 4:
+		print("touch: showing %s, %d frames a second" % [now, Engine.get_frames_per_second()])
 
 func _draw_pad() -> void:
 	var font := ThemeDB.fallback_font

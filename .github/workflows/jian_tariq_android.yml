@@ -152,7 +152,8 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          ram-size: 4096M
+          ram-size: 6144M
+          cores: 4
           disk-size: 8G
           emulator-options: ${{ matrix.gpu != 'host' && '-no-window' || '' }} -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
           working-directory: jian_tariq

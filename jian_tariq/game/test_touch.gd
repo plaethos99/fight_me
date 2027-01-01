@@ -69,7 +69,11 @@ func go() -> void:
 	check(a._read_player_input(0)["mv"] == Vector2.ZERO and not a._read_player_input(0)["blk"] and paused, "the menu lets go of everything")
 	t._close_menu()
 	t._start_story()
-	await wait(8)
+	await wait(2)
+	check(t.loading.visible and t._busy, "says it is loading")
+	while t._busy: await process_frame
+	await wait(4)
+	check(t._story_files().size() > 90, "the story's files are read ahead: %d" % t._story_files().size())
 	check(a.story != null and t.skip_btn.visible and not t.pad.visible, "story: skip button, no fight buttons")
 	finger(1, t._pad_at(0), true)
 	check(t.down.is_empty(), "no punches in a scene")
