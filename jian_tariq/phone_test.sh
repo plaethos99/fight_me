@@ -4,7 +4,7 @@ set -x
 mkdir -p shots
 adb shell wm size 360x640; adb shell wm density 160
 adb shell settings put secure immersive_mode_confirmations confirmed
-adb install -r JianVsTariq.apk || exit 1
+adb install -r JianVsTariq-test.apk || exit 1
 adb logcat -G 16M; adb logcat -c
 adb shell monkey -p com.plaethos99.brokenform -c android.intent.category.LAUNCHER 1
 # This phone has no graphics card, so a frame can take seconds. Never tap before the app says what it is showing.

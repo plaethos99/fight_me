@@ -77,7 +77,7 @@ jobs:
       - name: Test the game
         run: |
           cd game; fail=0
-          all="test_touch test_story test_roster test_look test_net_sync"
+          all="test_seen test_touch test_story test_roster test_look test_net_sync"
           # two at a time: the free machine has two processors
           printf '%s\n' $all | xargs -P 2 -I{} sh -c 'timeout 400 godot --headless --path . -s {}.gd > /tmp/{}.txt 2>&1; echo $? > /tmp/{}.code'
           for t in $all; do
@@ -101,20 +101,33 @@ jobs:
           mkdir -p ~/.config/godot game/build
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$SDK" > ~/.config/godot/editor_settings-4.7.tres
           sed -i "s#^version/code=.*#version/code=$GITHUB_RUN_NUMBER#; s#^version/name=.*#version/name=\"1.$GITHUB_RUN_NUMBER\"#" game/export_presets.cfg
-          godot --headless --path game --export-release Android build/JianVsTariq.apk 2>&1 | tee /tmp/export.log | grep -v "^\[" | tail -40
-          if grep -qE "SCRIPT ERROR|Parse Error|Compile Error" /tmp/export.log; then exit 1; fi
-          ls -l game/build
           BT=$(ls -d $SDK/build-tools/* | sort -V | tail -1)
-          $BT/apksigner verify --print-certs game/build/JianVsTariq.apk
+          build() {   # name
+            godot --headless --path game --export-release Android build/raw.apk > /tmp/$1.log 2>&1 || { tail -30 /tmp/$1.log; exit 1; }
+            if grep -E "SCRIPT ERROR|Parse Error|Compile Error" /tmp/$1.log; then exit 1; fi
+            python3 squeeze.py game/build/raw.apk game/build/zipped.apk
+            $BT/zipalign -P 16 -f 4 game/build/zipped.apk game/build/aligned.apk
+            KP="$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD" $BT/apksigner sign --ks $GODOT_ANDROID_KEYSTORE_RELEASE_PATH --ks-key-alias $GODOT_ANDROID_KEYSTORE_RELEASE_USER --ks-pass env:KP --out game/build/$1.apk game/build/aligned.apk
+            $BT/apksigner verify --print-certs game/build/$1.apk
+            ls -l game/build/raw.apk game/build/$1.apk
+            rm -f game/build/raw.apk game/build/zipped.apk game/build/aligned.apk game/build/*.idsig
+          }
+          build JianVsTariq
+          # the simulated phone has a PC's processor, so it gets the same game with the other engine file
+          sed -i "s#^architectures/arm64-v8a=.*#architectures/arm64-v8a=false#; s#^architectures/x86_64=.*#architectures/x86_64=true#" game/export_presets.cfg
+          build JianVsTariq-test
           $BT/aapt2 dump badging game/build/JianVsTariq.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:|permission"
-          unzip -l game/build/JianVsTariq.apk | grep -E "motion.json|fighter.gd|CREDITS"
+          list() { unzip -v $1 | awk '$8 ~ /^assets\// {print $7, $8}' | sort -k2; }
+          list game/build/JianVsTariq.apk > /tmp/a; list game/build/JianVsTariq-test.apk > /tmp/b
+          wc -l < /tmp/a; echo "game files that differ between the two apps:"; diff /tmp/a /tmp/b | grep -c '^<' || true
+          diff /tmp/a /tmp/b | head -6
 
-      - name: Put the app on the Releases page
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view jian-tariq-android >/dev/null 2>&1 || gh release create jian-tariq-android --latest=false --title "Jian vs Tariq for Android" --notes "Download JianVsTariq.apk on an Android phone and open it to install."
-          gh release upload jian-tariq-android game/build/JianVsTariq.apk --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: jian_tariq/game/build/*.apk
+          retention-days: 1
+          compression-level: 0
 
   phone:
     name: Try it on a simulated phone
@@ -132,10 +145,10 @@ jobs:
             jian_tariq/phone_test.sh
             jian_tariq/VERSION_ID
           sparse-checkout-cone-mode: false
-      - name: Get the app
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download jian-tariq-android -p JianVsTariq.apk --repo $GITHUB_REPOSITORY
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: jian_tariq
       - name: Allow fast virtual phones
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -164,3 +177,21 @@ jobs:
           name: phone-pictures-${{ matrix.gpu }}
           path: jian_tariq/shots
           retention-days: 14
+
+  publish:
+    name: Put the app on the Releases page
+    needs: phone                # only an app that drew and played on the simulated phones
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+      - run: |
+          gh release view jian-tariq-android >/dev/null 2>&1 || gh release create jian-tariq-android --latest=false --title "Jian vs Tariq for Android" --notes "Download JianVsTariq.apk on an Android phone and open it to install."
+          gh release upload jian-tariq-android JianVsTariq.apk --clobber
