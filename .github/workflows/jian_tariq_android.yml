@@ -137,7 +137,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gpu: [swangle_indirect, host]      # the emulator's usual swiftshader_indirect cannot link Godot's own 3D shader
+        # host = Mesa's software graphics. Not swiftshader_indirect (cannot link Godot's own 3D shader), nor
+        # swangle_indirect (so slow in the dockyard that Android reports a GPU hang, though the app is fine)
+        gpu: [host]
     steps:
       - uses: actions/checkout@v4
         with:
