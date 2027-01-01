@@ -10,14 +10,16 @@ adb shell monkey -p com.plaethos99.brokenform -c android.intent.category.LAUNCHE
 # This phone has no graphics card, so a frame can take seconds. Never tap before the app says what it is showing.
 log() { adb logcat -d -v brief > shots/log.txt; }
 count() { grep -c "touch: showing $1" shots/log.txt; }
-showing() { for i in $(seq 75); do log; [ "$(count "$1")" -ge "$2" ] && return 0; sleep 4; done; echo "never saw: $1"; ok=1; return 1; }
-shot() { adb exec-out screencap -p > "shots/$1.png"; }
+showing() { for i in $(seq 75); do calm; log; [ "$(count "$1")" -ge "$2" ] && return 0; sleep 4; done; echo "never saw: $1"; ok=1; return 1; }
+# Android itself can stall on this slow machine and cover the game with its own box: press Wait. Ours freezing still fails.
+calm() { for i in 1 2 3 4 5; do adb shell dumpsys window windows | grep -q "Application Not Responding: system" || return 0; echo "Android itself stalled, pressing Wait"; adb shell input tap 230 229; sleep 5; done; }
+shot() { calm; adb exec-out screencap -p > "shots/$1.png"; }
 ok=0
 showing menu 1; sleep 3; shot 1_menu
 adb shell input tap 178 153
 showing scene 1; sleep 3
 adb shell input tap 320 120; sleep 20; shot 2_story
-adb shell input tap 584 23
+calm; adb shell input tap 584 23
 showing fight 1; sleep 15; shot 3_fight
 adb shell input swipe 84 281 125 281 3000
 adb shell input swipe 515 314 515 314 400
@@ -36,4 +38,5 @@ for p in 1_menu:20000 2_story:40000 3_fight:100000 4_punch:100000 5_later:100000
 done
 [ "$(md5sum shots/*.png | cut -d' ' -f1 | sort -u | wc -l)" = 5 ] || { echo "the picture does not change"; ok=1; }
 adb root > /dev/null 2>&1; sleep 2; adb pull /data/anr shots/anr > /dev/null 2>&1
+adb shell dumpsys window windows | grep "Application Not Responding: com.plaethos99" && { echo "the app froze"; ok=1; }
 exit $ok
