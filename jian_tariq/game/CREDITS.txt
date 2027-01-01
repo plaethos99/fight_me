@@ -1,0 +1,5 @@
+Motion capture: "Motion Capture Data" from the Open Motion Project by ACCAD / The Ohio State University.
+https://accad.osu.edu/research/motion-lab/mocap-system-and-data
+Licensed under Creative Commons Attribution 3.0: https://creativecommons.org/licenses/by/3.0/
+Changes: Male 2 martial arts, walking and get-up clips were cut, mirrored, retimed, blended and fitted to the game's fighters.
+This credit must stay with every copy of the game that is shared.

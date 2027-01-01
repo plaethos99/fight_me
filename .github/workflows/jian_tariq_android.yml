@@ -1,0 +1,155 @@
+name: Jian vs Tariq (Android)
+
+on:
+  push:
+    branches: [main]
+    paths: ["jian_tariq/**", ".github/workflows/jian_tariq_android.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: jian-tariq-android
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: 4.7.2-stable
+  TPL: 4.7.2.stable
+
+defaults:
+  run:
+    working-directory: jian_tariq
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: jian_tariq
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Get Godot
+        run: |
+          mkdir -p ~/.local/bin ~/.local/share/godot/export_templates/$TPL /tmp/g
+          base=https://github.com/godotengine/godot/releases/download/$TAG
+          curl -fsSL $base/Godot_v${TAG}_linux.x86_64.zip -o /tmp/g/e.zip &
+          curl -fsSL $base/Godot_v${TAG}_export_templates.tpz -o /tmp/g/t.zip &
+          wait
+          unzip -q /tmp/g/e.zip -d /tmp/g
+          mv /tmp/g/Godot_v${TAG}_linux.x86_64 ~/.local/bin/godot
+          unzip -qj /tmp/g/t.zip 'templates/android*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/$TPL
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Reuse pictures and models prepared by an earlier build
+        uses: actions/cache@v4
+        with:
+          path: jian_tariq/game/.godot
+          key: import-${{ hashFiles('jian_tariq/game/models/**', 'jian_tariq/game/assets/**', 'jian_tariq/game/project.godot') }}
+
+      - name: Prepare the game's files for phones
+        run: |
+          godot --headless --path game --import 2>&1 | tee /tmp/import.log | tail -5
+          godot --headless --path game --import 2>&1 | tail -5
+          cat > /tmp/sizes.gd <<'X'
+          extends SceneTree
+          func _init():
+              var total := 0
+              var bad := 0
+              for n in ResourceLoader.list_directory("res://models"):
+                  if n.ends_with(".jpg") or n.ends_with(".png"):
+                      var i: Image = (load("res://models/" + n) as Texture2D).get_image()
+                      total += i.get_data_size()
+                      if i.get_width() > 1024 or not i.is_compressed():
+                          bad += 1
+                          print(n, " ", i.get_size(), " ", i.get_format())
+              print("fighter pictures: %d MB, too big: %d" % [total / 1000000, bad])
+              quit(bad)
+          X
+          cp /tmp/sizes.gd game/test_sizes.gd
+          godot --headless --path game -s test_sizes.gd
+
+      - name: Test the game
+        run: |
+          cd game; fail=0
+          all="test_touch test_story test_roster test_look test_net_sync"
+          # two at a time: the free machine has two processors
+          printf '%s\n' $all | xargs -P 2 -I{} sh -c 'timeout 400 godot --headless --path . -s {}.gd > /tmp/{}.txt 2>&1; echo $? > /tmp/{}.code'
+          for t in $all; do
+            code=$(cat /tmp/$t.code); n=$(grep -cE "SCRIPT ERROR|SHADER ERROR|Parse Error" /tmp/$t.txt || true)
+            echo "$t: exit $code, errors $n"
+            if [ $code != 0 ] || [ $n != 0 ]; then fail=1; grep -E -A3 "FAIL|ERROR" /tmp/$t.txt | head -40; fi
+          done
+          grep "version id $(cat ../VERSION_ID)" /tmp/test_touch.txt
+          exit $fail
+
+      - name: Build the app
+        env:
+          KEY_FILE: ${{ secrets.ANDROID_KEYSTORE }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: brokenform
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /tmp/app.keystore
+        run: |
+          echo "$KEY_FILE" | base64 -d > /tmp/app.keystore
+          SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug"
+          mkdir -p ~/.config/godot game/build
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "/tmp/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$SDK" > ~/.config/godot/editor_settings-4.7.tres
+          sed -i "s#^version/code=.*#version/code=$GITHUB_RUN_NUMBER#; s#^version/name=.*#version/name=\"1.$GITHUB_RUN_NUMBER\"#" game/export_presets.cfg
+          godot --headless --path game --export-release Android build/JianVsTariq.apk 2>&1 | tee /tmp/export.log | grep -v "^\[" | tail -40
+          if grep -qE "SCRIPT ERROR|Parse Error|Compile Error" /tmp/export.log; then exit 1; fi
+          ls -l game/build
+          BT=$(ls -d $SDK/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --print-certs game/build/JianVsTariq.apk
+          $BT/aapt2 dump badging game/build/JianVsTariq.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:|permission"
+          unzip -l game/build/JianVsTariq.apk | grep -E "motion.json|fighter.gd|CREDITS"
+
+      - name: Put the app on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view jian-tariq-android >/dev/null 2>&1 || gh release create jian-tariq-android --latest=false --title "Jian vs Tariq for Android" --notes "Download JianVsTariq.apk on an Android phone and open it to install."
+          gh release upload jian-tariq-android game/build/JianVsTariq.apk --clobber
+
+  phone:
+    name: Try it on a simulated phone
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            jian_tariq/phone_test.sh
+            jian_tariq/VERSION_ID
+          sparse-checkout-cone-mode: false
+      - name: Get the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download jian-tariq-android -p JianVsTariq.apk --repo $GITHUB_REPOSITORY
+      - name: Allow fast virtual phones
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: jian_tariq
+          script: bash phone_test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-pictures
+          path: jian_tariq/shots
+          retention-days: 14

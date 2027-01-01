@@ -3,6 +3,7 @@ name: Build Fight Me (Windows, macOS, Android, iOS)
 on:
   push:
     branches: [main, master]
+    paths-ignore: ["jian_tariq/**", ".github/workflows/*.yml"]
   workflow_dispatch:
 
 permissions:
